@@ -1,0 +1,94 @@
+name: Worker release assets
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing worker tag (for example v1.0.0)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x86_64
+            runner: ubuntu-24.04
+          - target: windows-x86_64
+            runner: windows-2022
+          - target: macos-x86_64
+            runner: macos-15-intel
+          - target: macos-aarch64
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - name: Install the committed locked development environment
+        run: uv sync --locked --group dev
+      - name: Run local quality gates before packaging
+        run: uv run --locked python scripts/check.py
+      - name: Require a qualified private CPython runtime
+        shell: bash
+        run: |
+          test -n "${PBS_RUNTIME_DIR:-}" || { echo 'PBS_RUNTIME_DIR must identify an extracted, qualified CPython runtime'; exit 1; }
+          test -d "$PBS_RUNTIME_DIR"
+          test -n "${PBS_RUNTIME_VERSION:-}"
+          test -n "${PBS_RUNTIME_REVISION:-}"
+        env:
+          PBS_RUNTIME_DIR: ${{ vars.PBS_RUNTIME_DIR }}
+          PBS_RUNTIME_VERSION: ${{ vars.PBS_RUNTIME_VERSION }}
+          PBS_RUNTIME_REVISION: ${{ vars.PBS_RUNTIME_REVISION }}
+      - name: Build, verify and smoke-test the native bundle
+        shell: bash
+        run: |
+          uv run --locked python scripts/build_local.py \
+            --target '${{ matrix.target }}' \
+            --python-runtime "$PBS_RUNTIME_DIR" \
+            --runtime-version "$PBS_RUNTIME_VERSION" \
+            --runtime-revision "$PBS_RUNTIME_REVISION"
+        env:
+          PBS_RUNTIME_DIR: ${{ vars.PBS_RUNTIME_DIR }}
+          PBS_RUNTIME_VERSION: ${{ vars.PBS_RUNTIME_VERSION }}
+          PBS_RUNTIME_REVISION: ${{ vars.PBS_RUNTIME_REVISION }}
+      - name: Upload qualified bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: worker-${{ matrix.target }}
+          path: dist/*
+
+  publish:
+    needs: qualify
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Generate release-level SHA-256 manifest
+        shell: bash
+        run: |
+          cd dist
+          sha256sum nemo-faster-whisper-worker-* > SHA256SUMS.txt
+      - name: Publish only after all four targets qualified
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload '${{ inputs.tag }}' dist/* --repo '${{ github.repository }}'

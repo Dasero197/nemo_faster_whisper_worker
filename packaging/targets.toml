@@ -1,0 +1,31 @@
+[targets.linux-x86_64]
+os = "linux"
+architecture = "x86_64"
+libc = "glibc"
+runner = "ubuntu-24.04"
+archive = "tar.gz"
+launcher_path = "bin/nemo-faster-whisper-worker"
+
+[targets.windows-x86_64]
+os = "windows"
+architecture = "x86_64"
+libc = ""
+runner = "windows-2022"
+archive = "zip"
+launcher_path = "nemo-faster-whisper-worker.exe"
+
+[targets.macos-x86_64]
+os = "macos"
+architecture = "x86_64"
+libc = ""
+runner = "macos-15-intel"
+archive = "tar.gz"
+launcher_path = "bin/nemo-faster-whisper-worker"
+
+[targets.macos-aarch64]
+os = "macos"
+architecture = "arm64"
+libc = ""
+runner = "macos-15"
+archive = "tar.gz"
+launcher_path = "bin/nemo-faster-whisper-worker"

@@ -1,0 +1,10 @@
+Nemo Faster Whisper Worker
+Copyright (C) Nemo contributors
+
+This project is licensed under AGPL-3.0-only. Third-party components embedded
+in release bundles retain their own licenses; their notices must be copied to
+LICENSES/ by the release pipeline before publication.
+
+The worker is intended exclusively to be executed by Nemo. Its public source
+repository does not promise a general-purpose ASR API or integration contract
+for other applications.

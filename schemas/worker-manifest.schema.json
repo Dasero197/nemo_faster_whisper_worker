@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nemo.invalid/schemas/worker-manifest.schema.json",
+  "title": "Nemo Faster Whisper Worker manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest_schema_version",
+    "component",
+    "worker_version",
+    "target",
+    "runtime",
+    "packages",
+    "defaults",
+    "features",
+    "supported_protocol_versions"
+  ],
+  "properties": {
+    "manifest_schema_version": {
+      "const": 1
+    },
+    "component": {
+      "const": "nemo-faster-whisper-worker"
+    },
+    "worker_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "os",
+        "architecture",
+        "libc",
+        "minimum_os"
+      ],
+      "properties": {
+        "os": {
+          "enum": [
+            "linux",
+            "windows",
+            "macos"
+          ]
+        },
+        "architecture": {
+          "enum": [
+            "x86_64",
+            "aarch64",
+            "arm64"
+          ]
+        },
+        "libc": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "minimum_os": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "implementation",
+        "version",
+        "distribution",
+        "distribution_revision"
+      ],
+      "properties": {
+        "implementation": {
+          "const": "CPython"
+        },
+        "version": {
+          "type": "string"
+        },
+        "distribution": {
+          "const": "python-build-standalone"
+        },
+        "distribution_revision": {
+          "type": "string"
+        }
+      }
+    },
+    "packages": {
+      "type": "object",
+      "required": [
+        "av",
+        "ctranslate2",
+        "faster-whisper",
+        "orjson",
+        "pydantic"
+      ],
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "defaults": {
+      "type": "object",
+      "required": [
+        "device",
+        "compute_type"
+      ],
+      "properties": {
+        "device": {
+          "const": "cpu"
+        },
+        "compute_type": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "supported_protocol_versions": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  }
+}
