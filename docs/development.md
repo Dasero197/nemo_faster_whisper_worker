@@ -24,6 +24,21 @@ Sous PowerShell :
 
 Si `uv.lock` n'existe pas encore, le script exécute `uv lock`, puis synchronise l'environnement avec `uv sync --locked --group dev`. Il faut relire et committer `uv.lock`. Les commandes de test, de contrôle et de build refusent de continuer si le lockfile manque : elles ne doivent jamais résoudre silencieusement des dépendances différentes de celles de la CI.
 
+## Installer le checkout dans Nemo
+
+Sous Linux, `scripts/install-from-source.sh` installe le worker et ses
+dépendances verrouillées dans le runtime privé faster-whisper de Nemo :
+
+```bash
+./scripts/install-from-source.sh
+```
+
+La destination par défaut est
+`${XDG_DATA_HOME:-$HOME/.local/share}/nemo/runtime/asr/faster-whisper/current`.
+Elle correspond au chemin prioritaire recherché par Nemo. Le script ne remplace
+pas un runtime déjà présent sauf s'il porte son marqueur d'installation source.
+Cette installation nécessite `uv` et n'est pas un bundle autonome de release.
+
 ## Lancer le worker en mode développement
 
 Après l'initialisation de l'environnement, la commande du projet est installée dans l'environnement `uv` :
@@ -86,6 +101,26 @@ Le script exporte les exigences runtime depuis `uv.lock`, installe les wheels ve
 3. `--version`, `--capabilities --json` et `--diagnostics --json` depuis un répertoire courant extérieur au bundle, sans réutiliser le Python du développeur ni son environnement virtuel.
 
 L'archive est écrite dans `dist/`. Le runtime fourni doit correspondre exactement à `--runtime-version`; son architecture et l'OS sont également vérifiés.
+
+## Vérifier la disposition d'un bundle sans embarquer Python
+
+Pour valider rapidement le layout, les chemins attendus, les licences, le manifeste de layout et l'inventaire SHA-256 sans télécharger ni copier CPython, sans installer les wheels et sans compiler le launcher natif :
+
+Sous Linux/macOS :
+
+```bash
+./scripts/build-local.sh --layout-only
+```
+
+Sous PowerShell :
+
+```powershell
+.\scripts\build-local.ps1 --layout-only
+```
+
+L'archive est créée dans `dist/layout-only/` avec le suffixe `layout` dans son nom et le fichier `manifest.layout.json`. Elle contient les sources Python du worker, les schémas et les notices de licence, ainsi que des marqueurs indiquant où le launcher et le runtime privé seraient installés.
+
+**Cette archive n'est volontairement pas installable par Nemo et ne doit jamais être publiée comme release.** Elle n'inclut ni CPython, ni site-packages, ni dépendances natives, ni launcher. Elle vérifie uniquement l'assemblage et l'intégrité du layout. La validation du vrai bundle nécessite toujours `build-local` sans `--layout-only`, avec un CPython standalone qualifié et les wheels verrouillées.
 
 ## Portée de la qualification
 

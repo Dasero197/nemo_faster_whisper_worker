@@ -63,6 +63,11 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", choices=sorted(set(TARGETS.values())), default=None)
     parser.add_argument(
+        "--layout-only",
+        action="store_true",
+        help="assemble and verify a non-distributable source layout without CPython, wheels or the native launcher",
+    )
+    parser.add_argument(
         "--python-runtime",
         type=Path,
         default=os.environ.get("NEMO_WORKER_PYTHON_RUNTIME"),
@@ -79,6 +84,37 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
+    target = args.target or default_target()
+    expected = default_target()
+    if target != expected:
+        raise SystemExit(f"cross-building is not supported: this host can only build {expected}")
+
+    if args.layout_only:
+        output_dir = args.output_dir.expanduser().resolve() / "layout-only"
+        run(
+            [
+                sys.executable,
+                "packaging/build_layout.py",
+                "--target",
+                target,
+                "--output-dir",
+                str(output_dir),
+            ],
+            label="Assemble a non-distributable worker source layout (no private Python runtime)",
+        )
+        project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+        targets = tomllib.loads((ROOT / "packaging/targets.toml").read_text(encoding="utf-8"))
+        extension = targets["targets"][target]["archive"]
+        archive = output_dir / f"nemo-faster-whisper-worker-layout-v{project['version']}-{target}.{extension}"
+        if not archive.is_file():
+            raise SystemExit(f"layout build completed but expected archive was not produced: {archive}")
+        run(
+            [sys.executable, "packaging/verify_layout.py", str(archive)],
+            label="Verify layout-only archive, source files and complete checksums",
+        )
+        print(f"\nLayout-only archive verified (NOT distributable): {archive}", flush=True)
+        return 0
+
     if not (ROOT / "uv.lock").is_file():
         raise SystemExit("uv.lock is required; run ./scripts/setup-dev.sh and commit the reviewed lockfile")
     if args.python_runtime is None:
@@ -86,11 +122,6 @@ def main() -> int:
             "--python-runtime is required; provide an extracted, target-native "
             "python-build-standalone directory"
         )
-
-    target = args.target or default_target()
-    expected = default_target()
-    if target != expected:
-        raise SystemExit(f"cross-building is not supported: this host can only build {expected}")
 
     runtime_dir = args.python_runtime.expanduser().resolve()
     runtime_python = find_runtime_python(runtime_dir, target)

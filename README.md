@@ -22,6 +22,20 @@ Ces scripts sont disponibles également en PowerShell (`setup-dev.ps1`, `test.ps
 
 Le premier `setup-dev` génère `uv.lock` s'il manque. Ce lockfile doit être relu et commité ; les scripts de test, de contrôle et de build refusent de fonctionner sans lui afin de conserver la même résolution que la CI.
 
+Pour installer ce checkout dans le runtime privé faster-whisper reconnu par Nemo :
+
+```bash
+./scripts/install-from-source.sh
+```
+
+Le script synchronise les dépendances verrouillées dans
+`${XDG_DATA_HOME:-$HOME/.local/share}/nemo/runtime/asr/faster-whisper/current`.
+Nemo découvre alors le worker sans configuration de `PATH` ni override. Il
+refuse de remplacer un runtime préexistant qui n'a pas été créé par cet
+installateur. Cette installation Linux utilise `uv` et un environnement Python
+géré par uv ; pour un runtime autonome destiné à une release, utiliser plutôt
+`build-local`.
+
 Pour construire une archive locale, il faut fournir un runtime CPython standalone déjà extrait et qualifié pour la plateforme native :
 
 ```bash
