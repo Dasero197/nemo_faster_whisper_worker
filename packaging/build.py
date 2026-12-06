@@ -19,6 +19,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# Legacy Core Metadata classifiers do not always populate the License field.
+# Keep this mapping narrow and backed by a vendored SPDX license text.
+LICENSE_CLASSIFIER_TO_SPDX = {
+    "License :: OSI Approved :: Apache Software License": "Apache-2.0",
+}
+
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
@@ -50,8 +56,14 @@ def copy_distribution_licenses(site_packages: Path, license_root: Path) -> None:
         destination = license_root / dist_info.name
         copied: list[str] = []
         candidates = []
-        for pattern in ("LICENSE*", "COPYING*", "NOTICE*", "licenses/**", "licenses/*"):
+        for pattern in ("LICENSE*", "COPYING*", "NOTICE*"):
             candidates.extend(path for path in dist_info.glob(pattern) if path.is_file())
+        # PEP 639 uses ``licenses/``. Some older wheel producers/installers
+        # still use ``license_files/``; accept both layouts.
+        for directory_name in ("licenses", "license_files"):
+            directory = dist_info / directory_name
+            if directory.is_dir():
+                candidates.extend(path for path in directory.rglob("*") if path.is_file())
         for source in sorted(set(candidates)):
             destination.mkdir(parents=True, exist_ok=True)
             relative = source.relative_to(dist_info)
@@ -60,6 +72,26 @@ def copy_distribution_licenses(site_packages: Path, license_root: Path) -> None:
             shutil.copy2(source, target)
             copied.append(target.relative_to(license_root).as_posix())
         license_value = metadata.get("License-Expression") or metadata.get("License") or "UNKNOWN"
+        if not license_value or license_value.strip().upper() == "UNKNOWN":
+            for classifier in metadata.get_all("Classifier", []):
+                mapped_license = LICENSE_CLASSIFIER_TO_SPDX.get(classifier)
+                if mapped_license:
+                    license_value = mapped_license
+                    break
+        # tokenizers 0.23.3 declares the Apache Software License classifier,
+        # but its wheel metadata contains neither a License field nor a
+        # license file in .dist-info. Include the canonical SPDX text instead
+        # of silently emitting an unknown/empty third-party notice.
+        if license_value == "Apache-2.0" and not copied:
+            fallback = ROOT / "LICENSES" / "spdx" / "Apache-2.0.txt"
+            if not fallback.is_file():
+                raise SystemExit("bundled SPDX license text is missing: Apache-2.0")
+            relative = Path("spdx") / fallback.name
+            target = license_root / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if not target.is_file():
+                shutil.copy2(fallback, target)
+            copied.append(target.relative_to(license_root).as_posix())
         if license_value == "UNKNOWN" and not copied:
             raise SystemExit(f"license metadata is missing for installed distribution {dist_info.name}")
         records.append({
