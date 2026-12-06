@@ -10,6 +10,7 @@ import pytest
 from nemo_faster_whisper_worker.errors import TRANSCRIPTION_ERROR, WorkerError
 from nemo_faster_whisper_worker.internal import TranscriptionJob
 from nemo_faster_whisper_worker.protocols import get_protocol
+from nemo_faster_whisper_worker.protocols.v1.models import FasterWhisperOptionsV1
 from nemo_faster_whisper_worker.transcriber import transcribe
 
 
@@ -37,7 +38,7 @@ def make_job(tmp_path: Path, *, language: str = "auto") -> TranscriptionJob:
         threads=2,
         language=language,
         initial_prompt="Nemo terminology",
-        options={"beam_size": 3},
+        options=FasterWhisperOptionsV1.model_validate({"beam_size": 3}),
         emit_progress=True,
     )
 
@@ -80,6 +81,8 @@ def test_transcriber_consumes_generator_writes_result_and_emits_non_text_progres
     assert observed_kwargs["language"] is None
     assert observed_kwargs["initial_prompt"] == "Nemo terminology"
     assert observed_kwargs["beam_size"] == 3
+    assert observed_kwargs["best_of"] == 5
+    assert isinstance(observed_kwargs["suppress_tokens"], list)
     payload = json.loads(output.read_text(encoding="utf-8"))
     validated = get_protocol(1).ingest_result(payload)
     assert len(validated.transcription) == 2
@@ -148,6 +151,25 @@ def test_transcriber_wraps_lazy_generator_errors_and_does_not_publish_partial_js
     assert raised.value.code == "transcription_failed"
     assert not Path(f"{request.output_prefix}.json").exists()
     assert not list(tmp_path.glob(".nemo-whisper-*.tmp"))
+
+
+def test_transcriber_error_includes_the_original_exception_type(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nemo_faster_whisper_worker import transcriber
+
+    class BrokenModel:
+        def transcribe(self, *_: Any, **__: Any) -> tuple[Any, object]:
+            raise TypeError("open() got an unexpected keyword argument 'metadata_errors'")
+
+    monkeypatch.setattr(transcriber, "load_model", lambda *_: (BrokenModel(), 0.02))
+    monkeypatch.setattr(transcriber, "audio_duration_seconds", lambda *_: 2.0)
+
+    with pytest.raises(WorkerError) as raised:
+        transcribe(make_job(tmp_path), RecordingEvents())  # type: ignore[arg-type]
+
+    assert raised.value.code == "transcription_failed"
+    assert "TypeError: open() got an unexpected keyword argument 'metadata_errors'" in raised.value.message
 
 
 def test_transcriber_refuses_existing_result_without_overwriting_it(

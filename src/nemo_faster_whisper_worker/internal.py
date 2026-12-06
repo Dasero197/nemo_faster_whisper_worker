@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+
+from .protocols.v1.models import FasterWhisperOptionsV1
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,5 +18,5 @@ class TranscriptionJob:
     threads: int
     language: str
     initial_prompt: str | None
-    options: dict[str, Any]
+    options: FasterWhisperOptionsV1
     emit_progress: bool

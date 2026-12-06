@@ -1,29 +1,31 @@
 [project]
 name = "nemo-faster-whisper-worker"
-version = "1.0.0"
+version = "1.0.1"
 description = "Nemo's private faster-whisper worker bundle"
 readme = "README.md"
 requires-python = ">=3.13,<3.16"
 license = { text = "AGPL-3.0-only" }
 authors = [{ name = "Nemo contributors" }]
 dependencies = [
-  "faster-whisper==1.2.1",
-  "orjson==3.11.9",
-  "pydantic==2.13.5",
+  "faster-whisper>=1.2.1,<2",
+  "ctranslate2>=4.9.2,<5",
+  "av>=18.1.1,<19",
+  "orjson>=3.13.0,<4",
+  "pydantic>=2.14.4,<3",
 ]
 
 [dependency-groups]
 dev = [
-  "jsonschema==4.26.0",
-  "pytest==9.0.2",
-  "ruff>=0.14.10,<0.16",
+  "jsonschema>=4.26.0,<5",
+  "pytest>=9.2.0,<10",
+  "ruff>=0.17.6,<0.18",
 ]
 
 [project.scripts]
 nemo-faster-whisper-worker = "nemo_faster_whisper_worker.cli:main"
 
 [build-system]
-requires = ["hatchling==1.27.0"]
+requires = ["hatchling>=1.33.0,<2"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
@@ -39,3 +41,11 @@ target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F"]
+
+[tool.uv]
+required-environments = [
+  "sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "sys_platform == 'win32' and platform_machine == 'AMD64'",
+  "sys_platform == 'darwin' and platform_machine == 'x86_64'",
+  "sys_platform == 'darwin' and platform_machine == 'arm64'",
+]

@@ -65,15 +65,51 @@ if [[ ! -f "$INSTALL_MARKER" ]]; then
 fi
 
 printf 'Installing worker source into Nemo runtime: %s\n' "$INSTALL_DIR"
+# The worker is installed from a local source tree. Its package version can
+# remain unchanged while its source code changes, so force uv to rebuild and
+# reinstall this project on every source installation.
 UV_PROJECT_ENVIRONMENT="$INSTALL_DIR" \
-  uv sync --project "$WORKER_ROOT" --locked --no-dev --no-editable
+  uv sync --project "$WORKER_ROOT" --locked --no-dev --no-editable \
+    --reinstall-package nemo-faster-whisper-worker
 
 [[ -f "$WORKER_BIN" && -x "$WORKER_BIN" && ! -L "$WORKER_BIN" ]] \
   || fail "uv did not create an executable worker at $WORKER_BIN"
 "$WORKER_BIN" --version
 "$WORKER_BIN" --capabilities --json >/dev/null \
   || fail "worker capabilities check failed"
-"$WORKER_BIN" --diagnostics --json >/dev/null \
+DIAGNOSTICS_JSON="$("$WORKER_BIN" --diagnostics --json)" \
   || fail "worker diagnostics failed"
+RUNTIME_PYTHON="$INSTALL_DIR/bin/python"
+if [[ ! -x "$RUNTIME_PYTHON" ]]; then
+  RUNTIME_PYTHON="$INSTALL_DIR/bin/python3"
+fi
+[[ -x "$RUNTIME_PYTHON" ]] || fail "runtime Python executable is missing"
+if ! printf '%s\n' "$DIAGNOSTICS_JSON" | "$RUNTIME_PYTHON" -c '
+import json
+import sys
+
+try:
+    report = json.load(sys.stdin)
+except (json.JSONDecodeError, TypeError) as exc:
+    print(f"invalid worker diagnostics JSON: {type(exc).__name__}", file=sys.stderr)
+    raise SystemExit(1)
+
+expected_modules = ("faster_whisper", "ctranslate2", "av", "orjson", "pydantic")
+imports = report.get("imports")
+if report.get("ok") is not True or not isinstance(imports, dict):
+    print("worker diagnostics report an unhealthy runtime", file=sys.stderr)
+    raise SystemExit(1)
+
+failed = [
+    name for name in expected_modules
+    if not isinstance(imports.get(name), dict)
+    or imports[name].get("ok") is not True
+]
+if failed:
+    print("worker diagnostics are missing healthy Python imports: " + ", ".join(failed), file=sys.stderr)
+    raise SystemExit(1)
+' ; then
+  fail "worker diagnostics do not satisfy the import-name contract expected by Nemo"
+fi
 
 printf 'Worker source installed and validated. Nemo will discover it at %s\n' "$WORKER_BIN"

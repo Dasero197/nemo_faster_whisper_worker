@@ -25,18 +25,12 @@
           "type": "integer"
         },
         "best_of": {
-          "anyOf": [
-            {
-              "maximum": 20,
-              "minimum": 1,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Best Of"
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "default": 5,
+          "title": "Best Of",
+          "description": "Always an integer; legacy null is normalized to the upstream default 5."
         },
         "patience": {
           "default": 1.0,

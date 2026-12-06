@@ -69,6 +69,17 @@ Chaque ligne est un objet UTF-8 indépendant, terminé par LF et limité à 64 K
 
 stdout ne contient que le JSONL lorsque `emit_progress=true` dans la requête. Les diagnostics humains sont exclusivement sur stderr.
 
+Les journaux techniques ne sont jamais écrits sur stdout ni stderr : ils sont
+écrits dans `worker.log`, avec rotation quotidienne à minuit UTC et conservation
+de 14 archives. Le répertoire par défaut est
+`${XDG_STATE_HOME:-$HOME/.local/state}/nemo/faster-whisper-worker` sous Linux,
+`~/Library/Logs/Nemo/faster-whisper-worker` sous macOS et
+`%LOCALAPPDATA%/Nemo/Logs/faster-whisper-worker` sous Windows.
+`NEMO_FASTER_WHISPER_LOG_DIR` permet de choisir un répertoire explicite; sinon,
+`NEMO_LOG_DIR/faster-whisper-worker` est utilisé si `NEMO_LOG_DIR` est défini.
+stderr reste réservé aux diagnostics d'erreur concis du protocole; les traces
+Python complètes sont uniquement dans les fichiers journaux.
+
 ## Codes de sortie
 
 | Code | Signification |
@@ -77,9 +88,23 @@ stdout ne contient que le JSONL lorsque `emit_progress=true` dans la requête. L
 | 2 | arguments/usage invalides (également utilisé par un worker pré-protocole qui rejette `--protocol-version`) |
 | 10 | entrée ou options invalides |
 | 11 | modèle absent, incomplet ou impossible à charger |
-| 12 | runtime faster-whisper indisponible |
+| 12 | runtime faster-whisper indisponible, ou CPython privé impossible à démarrer |
 | 13 | transcription échouée |
 | 14 | résultat impossible à écrire ou hors limites |
 | 15 | environnement natif incompatible |
 | 16 | protocole demandé non pris en charge |
-| 1 | erreur interne non classée |
+| 1 | erreur interne non classée, y compris un code de sortie enfant non défini |
+
+Le launcher retourne les codes définis par ce tableau. Un CPython privé absent
+ou un module runtime manquant utilise le code 12; un échec d'import natif utilise
+le code 15; les erreurs internes du launcher et tout code enfant non défini
+utilisent le code 1. Cette normalisation s'applique également aux statuts
+retournés par le worker.
+
+
+### Native decoding value safety
+
+Protocol v1 normalizes a legacy `best_of: null` request to integer `5`. The
+worker never forwards `None` as CTranslate2's `num_hypotheses`. Suppressed token
+IDs are normalized to a concrete `list[int]` at the faster-whisper/CTranslate2
+boundary. The canonical JSON schema declares `best_of` as an integer.

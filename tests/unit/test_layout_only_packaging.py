@@ -30,7 +30,7 @@ def test_layout_manifest_cannot_claim_to_be_a_distributable_bundle() -> None:
         "distributable": False,
         "build_mode": "source-layout-only",
         "component": "nemo-faster-whisper-worker",
-        "worker_version": "1.0.0",
+        "worker_version": "1.0.1",
         "supported_protocol_versions": [1],
         "target": {"os": "linux", "architecture": "x86_64"},
         "expected_release_layout": {
@@ -68,7 +68,7 @@ def test_layout_manifest_requires_every_private_runtime_component_to_be_absent()
         "distributable": False,
         "build_mode": "source-layout-only",
         "component": "nemo-faster-whisper-worker",
-        "worker_version": "1.0.0",
+        "worker_version": "1.0.1",
         "supported_protocol_versions": [1],
         "target": {"os": "linux", "architecture": "x86_64"},
         "expected_release_layout": {

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 
 from . import __version__
@@ -19,6 +20,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--capabilities", action="store_true")
     parser.add_argument("--diagnostics", action="store_true")
     parser.add_argument("--json", action="store_true", help="emit JSON for service commands")
+    parser.add_argument(
+        "--log-level",
+        type=str.upper,
+        choices=("DEBUG", "INFO", "WARNING", "ERROR"),
+        default=os.environ.get("NEMO_FASTER_WHISPER_LOG_LEVEL", "INFO").upper(),
+        help="stderr log verbosity (also configurable with NEMO_FASTER_WHISPER_LOG_LEVEL)",
+    )
     parser.add_argument(
         "--protocol-version",
         type=int,

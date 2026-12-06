@@ -24,6 +24,25 @@ Sous PowerShell :
 
 Si `uv.lock` n'existe pas encore, le script exécute `uv lock`, puis synchronise l'environnement avec `uv sync --locked --group dev`. Il faut relire et committer `uv.lock`. Les commandes de test, de contrôle et de build refusent de continuer si le lockfile manque : elles ne doivent jamais résoudre silencieusement des dépendances différentes de celles de la CI.
 
+## Mettre à jour les dépendances
+
+Les dépendances runtime sont maintenues dans `pyproject.toml` et résolues
+exactement dans `uv.lock`. Pour préparer une release, tenter la dernière
+version stable compatible de chaque dépendance, puis régénérer et vérifier le
+lockfile :
+
+```bash
+uv lock --upgrade
+uv sync --locked --group dev
+./scripts/check.sh
+```
+
+Ne jamais modifier `uv.lock` manuellement. Faster-whisper 1.2.1 est actuellement
+qualifié avec CTranslate2 4.9.2 et PyAV 18.1.1 ; PyAV doit rester strictement
+inférieur à 19 tant qu'une release faster-whisper publiée ne prend pas en charge
+la nouvelle API `av.open`. Le contrôle runtime refuse toute combinaison hors
+des plages qualifiées avant le chargement du modèle.
+
 ## Installer le checkout dans Nemo
 
 Sous Linux, `scripts/install-from-source.sh` installe le worker et ses

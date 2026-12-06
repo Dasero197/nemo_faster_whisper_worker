@@ -15,6 +15,7 @@ class WorkerError(Exception):
         return self.message
 
 
+INTERNAL_ERROR = 1
 USAGE_ERROR = 2
 INPUT_ERROR = 10
 MODEL_ERROR = 11

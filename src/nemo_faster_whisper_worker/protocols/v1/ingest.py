@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import cast
 
 from ...internal import TranscriptionJob
 from .models import (
@@ -31,7 +31,7 @@ def ingest_request(raw: object) -> TranscriptionJob:
         threads=request.threads,
         language=request.language,
         initial_prompt=request.initial_prompt,
-        options=request.options.model_dump(mode="python", exclude_unset=True),
+        options=request.options,
         emit_progress=request.emit_progress,
     )
 
@@ -52,7 +52,7 @@ def ingest_event(raw: object) -> WorkerEventV1:
     return WorkerEventV1.model_validate(raw)
 
 
-def event_payload(raw: dict[str, Any]) -> dict[str, Any]:
+def event_payload(raw: dict[str, object]) -> dict[str, object]:
     """Validate and normalize a v1 event payload before serialization."""
     event = ingest_event(raw)
-    return event.model_dump(mode="json")
+    return cast(dict[str, object], event.model_dump(mode="json"))

@@ -196,3 +196,26 @@ def test_metadata_ingest_rejects_invalid_detected_language() -> None:
     with pytest.raises(ValidationError):
         get_protocol(1).ingest_metadata({"language": "français"})
     assert get_protocol(1).ingest_metadata({"language": None}).language is None
+
+
+def test_legacy_null_best_of_is_normalized_to_a_valid_native_integer() -> None:
+    raw = valid_request()
+    raw["options"] = {"best_of": None}
+    request = get_protocol(1).ingest_request(raw)
+    assert request.options.best_of == 5
+    kwargs = request.options.to_transcribe_kwargs()
+    assert type(kwargs["best_of"]) is int
+    assert kwargs["best_of"] == 5
+
+
+def test_default_options_are_immutable_per_instance_and_native_safe() -> None:
+    from nemo_faster_whisper_worker.protocols.v1.models import FasterWhisperOptionsV1
+
+    first = FasterWhisperOptionsV1()
+    second = FasterWhisperOptionsV1()
+    first.suppress_tokens.append(42)
+    assert second.suppress_tokens == [-1]
+    kwargs = second.to_transcribe_kwargs()
+    assert kwargs["best_of"] == 5
+    assert kwargs["suppress_tokens"] == [-1]
+    assert isinstance(kwargs["suppress_tokens"], list)

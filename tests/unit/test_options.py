@@ -40,3 +40,29 @@ def test_invalid_threads_are_handled_by_cli_transcriber_validation() -> None:
     # CLI values are separately checked before constructing WhisperModel.
     assert not 1 <= 0 <= 64
     assert not 1 <= 65 <= 64
+
+
+def test_legacy_null_best_of_is_normalized_and_never_forwarded_as_none() -> None:
+    options = WorkerOptions.from_mapping({"best_of": None})
+    kwargs = options.to_transcribe_kwargs()
+    assert options.best_of == 5
+    assert kwargs["best_of"] == 5
+    assert type(kwargs["best_of"]) is int
+
+
+def test_options_loader_rejects_symlink(tmp_path: Path) -> None:
+    target = tmp_path / "real-options.json"
+    target.write_bytes(orjson.dumps({"beam_size": 4}))
+    link = tmp_path / "options-link.json"
+    link.symlink_to(target)
+    with pytest.raises(WorkerError):
+        WorkerOptions.load(link)
+
+
+def test_options_loader_rejects_oversized_file(tmp_path: Path) -> None:
+    from nemo_faster_whisper_worker.options import MAX_OPTIONS_BYTES
+
+    path = tmp_path / "too-large.json"
+    path.write_bytes(b" " * (MAX_OPTIONS_BYTES + 1))
+    with pytest.raises(WorkerError, match="exceeds"):
+        WorkerOptions.load(path)

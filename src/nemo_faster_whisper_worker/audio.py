@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 from .errors import INPUT_ERROR, WorkerError
@@ -28,11 +29,17 @@ def audio_duration_seconds(path: Path) -> float | None:
 
         with av.open(str(path)) as container:
             if container.duration is not None:
-                return max(0.0, float(container.duration) / 1_000_000.0)
+                return _positive_duration(float(container.duration) / 1_000_000.0)
             stream = next((item for item in container.streams if item.type == "audio"), None)
             if stream is not None and stream.duration is not None and stream.time_base is not None:
-                return max(0.0, float(stream.duration * stream.time_base))
+                return _positive_duration(float(stream.duration * stream.time_base))
     except Exception:
         # Duration is an estimate only; decode errors are raised by faster-whisper.
         return None
     return None
+
+
+def _positive_duration(value: float) -> float | None:
+    if not math.isfinite(value) or value <= 0:
+        return None
+    return value

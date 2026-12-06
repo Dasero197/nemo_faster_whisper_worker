@@ -68,3 +68,20 @@ def test_event_payloads_are_typed_and_unknown_fields_are_rejected() -> None:
     emitter.emit("model_loaded", {"model_load_seconds": 0.25})
     record = json.loads(stream.getvalue().splitlines()[0])
     jsonschema.validate(record, SCHEMA)
+
+
+class ShortWriteStream:
+    def write(self, data: bytes) -> int:
+        return max(0, len(data) - 1)
+
+    def flush(self) -> None:
+        return None
+
+
+def test_event_emitter_rejects_short_writes() -> None:
+    import pytest
+
+    emitter = EventEmitter(True, request_id="request-123", stream=ShortWriteStream())  # type: ignore[arg-type]
+    with pytest.raises(OSError, match="short write"):
+        emitter.emit("started", {})
+    assert emitter._sequence == 0
