@@ -1,6 +1,6 @@
 [project]
 name = "nemo-faster-whisper-worker"
-version = "1.0.1"
+version = "0.1.0"
 description = "Nemo's private faster-whisper worker bundle"
 readme = "README.md"
 requires-python = ">=3.13,<3.16"

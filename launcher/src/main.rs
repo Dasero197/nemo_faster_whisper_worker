@@ -147,6 +147,9 @@ fn run() -> Result<u8, LauncherError> {
     }
 }
 
+// The helper is used by the Windows launcher, but its pure mapping logic can
+// also be unit-tested on non-Windows hosts.
+#[cfg(any(windows, test))]
 fn normalize_worker_exit_code(code: i32) -> u8 {
     match code {
         0 | 1 | 2 | 10..=16 => code as u8,
