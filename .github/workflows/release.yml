@@ -38,6 +38,7 @@ jobs:
           ref: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.tag }}
       - uses: astral-sh/setup-uv@v6
         with:
+          version: "0.13.13"
           enable-cache: true
       - uses: actions/setup-python@v5
         with:
@@ -49,17 +50,59 @@ jobs:
         run: uv sync --locked --group dev
       - name: Run local quality gates before packaging
         run: uv run --locked python scripts/check.py
-      - name: Require a qualified private CPython runtime
+      - name: Install and validate target-native standalone CPython
         shell: bash
-        run: |
-          test -n "${PBS_RUNTIME_DIR:-}" || { echo 'PBS_RUNTIME_DIR must identify an extracted, qualified CPython runtime'; exit 1; }
-          test -d "$PBS_RUNTIME_DIR"
-          test -n "${PBS_RUNTIME_VERSION:-}"
-          test -n "${PBS_RUNTIME_REVISION:-}"
         env:
-          PBS_RUNTIME_DIR: ${{ vars.PBS_RUNTIME_DIR }}
-          PBS_RUNTIME_VERSION: ${{ vars.PBS_RUNTIME_VERSION }}
-          PBS_RUNTIME_REVISION: ${{ vars.PBS_RUNTIME_REVISION }}
+          UV_PYTHON_INSTALL_DIR: ${{ runner.temp }}/nemo-worker-cpython
+          UV_PYTHON_CPYTHON_BUILD: "20261201"
+        run: |
+          set -euo pipefail
+
+          # uv downloads the platform-native python-build-standalone distribution.
+          uv python install --managed-python --no-bin 3.13.18
+          PYTHON_EXECUTABLE="$(uv python find --managed-python --system 3.13.18)"
+          test -n "$PYTHON_EXECUTABLE"
+          test -f "$PYTHON_EXECUTABLE"
+
+          PBS_RUNTIME_DIR="$("$PYTHON_EXECUTABLE" -I -c 'import pathlib, sys; print(pathlib.Path(sys.prefix).resolve())')"
+          PBS_RUNTIME_VERSION="$("$PYTHON_EXECUTABLE" -I -c 'import platform; print(platform.python_version())')"
+          PBS_RUNTIME_MACHINE="$("$PYTHON_EXECUTABLE" -I -c 'import platform; print(platform.machine().lower())')"
+          PBS_RUNTIME_REVISION="20261201"
+
+          test -d "$PBS_RUNTIME_DIR"
+          test "$PBS_RUNTIME_VERSION" = "3.13.18"
+
+          case '${{ matrix.target }}' in
+            linux-x86_64|macos-x86_64|windows-x86_64)
+              case "$PBS_RUNTIME_MACHINE" in
+                x86_64|amd64) ;;
+                *) echo "Unexpected CPython architecture: $PBS_RUNTIME_MACHINE" >&2; exit 1 ;;
+              esac
+              ;;
+            macos-aarch64)
+              case "$PBS_RUNTIME_MACHINE" in
+                arm64|aarch64) ;;
+                *) echo "Unexpected CPython architecture: $PBS_RUNTIME_MACHINE" >&2; exit 1 ;;
+              esac
+              ;;
+            *) echo "Unsupported release target: ${{ matrix.target }}" >&2; exit 1 ;;
+          esac
+
+          if [ '${{ matrix.target }}' = 'windows-x86_64' ]; then
+            test -f "$PBS_RUNTIME_DIR/python.exe"
+          else
+            test -f "$PBS_RUNTIME_DIR/bin/python3" \
+              || compgen -G "$PBS_RUNTIME_DIR/bin/python3.*" >/dev/null \
+              || test -f "$PBS_RUNTIME_DIR/bin/python"
+          fi
+
+          {
+            printf 'PBS_RUNTIME_DIR=%s\n' "$PBS_RUNTIME_DIR"
+            printf 'PBS_RUNTIME_VERSION=%s\n' "$PBS_RUNTIME_VERSION"
+            printf 'PBS_RUNTIME_REVISION=%s\n' "$PBS_RUNTIME_REVISION"
+          } >> "$GITHUB_ENV"
+
+          echo "Provisioned CPython $PBS_RUNTIME_VERSION ($PBS_RUNTIME_MACHINE), build $PBS_RUNTIME_REVISION"
       - name: Build, verify and smoke-test the native bundle
         shell: bash
         run: |
@@ -68,10 +111,6 @@ jobs:
             --python-runtime "$PBS_RUNTIME_DIR" \
             --runtime-version "$PBS_RUNTIME_VERSION" \
             --runtime-revision "$PBS_RUNTIME_REVISION"
-        env:
-          PBS_RUNTIME_DIR: ${{ vars.PBS_RUNTIME_DIR }}
-          PBS_RUNTIME_VERSION: ${{ vars.PBS_RUNTIME_VERSION }}
-          PBS_RUNTIME_REVISION: ${{ vars.PBS_RUNTIME_REVISION }}
       - name: Upload qualified bundle artifact
         uses: actions/upload-artifact@v4
         with:
